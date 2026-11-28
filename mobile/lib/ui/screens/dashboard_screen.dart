@@ -11,31 +11,45 @@ import '../widgets/water_level_card.dart';
 import '../widgets/rain_chart.dart';
 import '../widgets/rain_card.dart';
 import '../widgets/single_dam_history_chart.dart';
+import 'camera_list_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
+  // Home (index 2) sits in the middle: two tabs on the left, two on the right.
+  // `index` is the tab value used by selectedTabProvider — keep it explicit so
+  // the highlight and the tap target never drift apart.
+  static const _homeTab = 2;
   static const _tabs = [
-    {'title': 'Tổng quan', 'icon': Icons.dashboard_outlined},
-    {'title': 'Mực nước', 'icon': Icons.water},
-    {'title': 'Lượng mưa', 'icon': Icons.cloud_outlined},
-    {'title': 'Thủy điện', 'icon': Icons.power_outlined},
+    {'title': 'Mưa', 'icon': Icons.cloud_outlined, 'index': 0},
+    {'title': 'Thủy điện', 'icon': Icons.power_outlined, 'index': 1},
+    {'title': 'Sông', 'icon': Icons.water, 'index': 3},
+    {'title': 'Camera', 'icon': Icons.videocam_outlined, 'index': 4},
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboardAsync = ref.watch(dashboardNotifierProvider);
+    final camerasAsync = ref.watch(camerasNotifierProvider);
     final selectedTab = ref.watch(selectedTabProvider);
     final isRefreshing = ref.watch(isRefreshingProvider);
 
+    // Full-screen loading states should not expose the bottom navigation.
+    final isInitialLoading = selectedTab == 4
+        ? camerasAsync.isLoading
+        : dashboardAsync.isLoading;
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      bottomNavigationBar: _buildBottomNav(ref, selectedTab),
+      bottomNavigationBar:
+          isInitialLoading ? null : _buildBottomNav(ref, selectedTab),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: dashboardAsync.when(
+            child: selectedTab == 4
+                ? const CameraListScreen()
+                : dashboardAsync.when(
               loading: () => const DashboardSplash(),
               error: (error, stack) => _buildErrorView(ref, error.toString()),
               data: (dashboard) {
@@ -76,21 +90,25 @@ class DashboardScreen extends ConsumerWidget {
                 final String updateTime;
                 switch (selectedTab) {
                   case 0:
-                    updateLabel = 'Tổng hợp';
-                    updateTime = dashboard.timestamp;
-                    break;
-                  case 1:
-                    updateLabel = 'Mực nước';
-                    updateTime = dashboard.waterLevels.updatedAt;
-                    break;
-                  case 2:
                     updateLabel = 'Lượng mưa';
                     updateTime = dashboard.rainfall.updatedAt;
                     break;
-                  default:
+                  case 1:
                     updateLabel = 'Thủy điện';
                     updateTime = hydroAsync.value?.updatedAt ??
                         dashboard.hydroDams.updatedAt;
+                    break;
+                  case 3:
+                    updateLabel = 'Mực nước';
+                    updateTime = dashboard.waterLevels.updatedAt;
+                    break;
+                  case 4:
+                    updateLabel = 'Camera';
+                    updateTime = dashboard.timestamp;
+                    break;
+                  default:
+                    updateLabel = 'Tổng hợp';
+                    updateTime = dashboard.timestamp;
                 }
 
                 return RefreshIndicator(
@@ -103,6 +121,8 @@ class DashboardScreen extends ConsumerWidget {
                       const HeaderBar(),
                       Expanded(
                         child: SingleChildScrollView(
+                          // Recreate on tab change so each screen starts at the top.
+                          key: ValueKey<int>(selectedTab),
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -115,12 +135,12 @@ class DashboardScreen extends ConsumerWidget {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     _buildUpdateTag(updateLabel, updateTime),
-                                    if (selectedTab == 0) ...[
+                                    if (selectedTab == 2) ...[
                                       _buildQuickSummary(dashboard, huongDepth,
                                           boDepth, boDams, huongDams),
                                       const SizedBox(height: 12),
                                     ],
-                                    if (selectedTab == 0 || selectedTab == 1) ...[
+                                    if (selectedTab == 2 || selectedTab == 3) ...[
                                       _buildSectionHeader(
                                         '1. MỰC NƯỚC SÔNG HƯƠNG & SÔNG BỒ',
                                         Icons.water,
@@ -146,14 +166,14 @@ class DashboardScreen extends ConsumerWidget {
                                       ),
                                       const SizedBox(height: 8),
                                       ...dashboard.waterLevels.stations
-                                          .take(selectedTab == 0
+                                          .take(selectedTab == 2
                                               ? 3
                                               : dashboard
                                                   .waterLevels.stations.length)
                                           .map((s) => WaterLevelCard(station: s)),
                                       const SizedBox(height: 16),
                                     ],
-                                    if (selectedTab == 0 || selectedTab == 2) ...[
+                                    if (selectedTab == 2 || selectedTab == 0) ...[
                                       _buildSectionHeader(
                                         '2. LƯỢNG MƯA (${dashboard.rainfall.stations.length} TRẠM HUẾ)',
                                         Icons.cloud_outlined,
@@ -163,12 +183,12 @@ class DashboardScreen extends ConsumerWidget {
                                           stations: dashboard.rainfall.stations),
                                       const SizedBox(height: 14),
                                       ...dashboard.rainfall.stations
-                                          .take(selectedTab == 0
+                                          .take(selectedTab == 2
                                               ? 6
                                               : dashboard
                                                   .rainfall.stations.length)
                                           .map((s) => RainCard(station: s)),
-                                      if (selectedTab == 0 &&
+                                      if (selectedTab == 2 &&
                                           dashboard.rainfall.stations.length > 6)
                                         Padding(
                                           padding: const EdgeInsets.only(
@@ -177,7 +197,7 @@ class DashboardScreen extends ConsumerWidget {
                                             onPressed: () => ref
                                                 .read(selectedTabProvider
                                                     .notifier)
-                                                .selectTab(2),
+                                                .selectTab(0),
                                             style: OutlinedButton.styleFrom(
                                               side: const BorderSide(
                                                   color: AppColors.primary),
@@ -198,7 +218,7 @@ class DashboardScreen extends ConsumerWidget {
                                         ),
                                       const SizedBox(height: 16),
                                     ],
-                                    if (selectedTab == 0 || selectedTab == 3) ...[
+                                    if (selectedTab == 2 || selectedTab == 1) ...[
                                       _buildSectionHeader(
                                         '3. HỒ CHỨA & THỦY ĐIỆN THEO LƯU VỰC',
                                         Icons.power_outlined,
@@ -278,69 +298,118 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   Widget _buildBottomNav(WidgetRef ref, int selectedTab) {
+    Widget sideTab(Map<String, Object> item) {
+      final tabIndex = item['index'] as int;
+      final isSelected = selectedTab == tabIndex;
+      return Expanded(
+        child: InkWell(
+          onTap: () =>
+              ref.read(selectedTabProvider.notifier).selectTab(tabIndex),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.accentLight : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  item['icon'] as IconData,
+                  size: 20,
+                  color: isSelected ? AppColors.primary : AppColors.textMuted,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  item['title'] as String,
+                  style: TextStyle(
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                    fontSize: 10,
+                    fontWeight:
+                        isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: isSelected ? 18 : 0,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Two tabs on the left, the home icon in the middle, two on the right.
+    final homeSelected = selectedTab == _homeTab;
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border, width: 1.0)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Row(
-          children: List.generate(_tabs.length, (index) {
-            final item = _tabs[index];
-            final isSelected = selectedTab == index;
-            return Expanded(
+          children: [
+            sideTab(_tabs[0]),
+            sideTab(_tabs[1]),
+            SizedBox(
+              width: 66,
               child: InkWell(
                 onTap: () => ref
                     .read(selectedTabProvider.notifier)
-                    .selectTab(index),
+                    .selectTab(_homeTab),
                 borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.accentLight
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        item['icon'] as IconData,
-                        size: 20,
-                        color: isSelected
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: homeSelected
                             ? AppColors.primary
-                            : AppColors.textMuted,
+                            : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: homeSelected
+                            ? null
+                            : Border.all(color: AppColors.border, width: 1.2),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item['title'] as String,
-                        style: TextStyle(
-                          color: isSelected
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                          fontSize: 10,
-                          fontWeight: isSelected
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                        ),
+                      child: Icon(
+                        Icons.home_rounded,
+                        size: 22,
+                        color:
+                            homeSelected ? Colors.white : AppColors.textMuted,
                       ),
-                      const SizedBox(height: 4),
-                      Container(
-                        width: isSelected ? 18 : 0,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Trang chủ',
+                      style: TextStyle(
+                        color: homeSelected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                        fontSize: 9,
+                        fontWeight: homeSelected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          }),
+            ),
+            sideTab(_tabs[2]),
+            sideTab(_tabs[3]),
+          ],
         ),
       ),
     );
@@ -380,7 +449,21 @@ class DashboardScreen extends ConsumerWidget {
       raw.isEmpty ? 'đang cập nhật' : raw;
 
   Widget _buildSkeletonForTab(int tab) {
-    if (tab == 3) {
+    if (tab == 4) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShimmerBox(height: 70, radius: 12),
+          SizedBox(height: 12),
+          ShimmerBox(height: 70, radius: 12),
+          SizedBox(height: 12),
+          ShimmerBox(height: 70, radius: 12),
+          SizedBox(height: 12),
+          ShimmerBox(height: 70, radius: 12),
+        ],
+      );
+    }
+    if (tab == 1) {
       return const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

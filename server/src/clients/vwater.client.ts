@@ -5,7 +5,8 @@ export interface RawVWaterStation {
   id: string;
   name: string;
   area: string;
-  depth: string;
+  /** null when this station has no new reading in this time row. */
+  depth: string | null;
   waterStationType: string;
 }
 
@@ -135,7 +136,9 @@ export class VWaterClient implements IVWaterClient {
               id,
               name: meta?.name ?? id,
               area: meta?.area ?? '',
-              depth: depth === null || depth === undefined ? '0' : String(depth),
+              // Keep "no new reading" distinct from a real 0 so the service
+              // can reuse the last known value instead of showing a drop.
+              depth: depth === null || depth === undefined ? null : String(depth),
               waterStationType: meta?.waterStationType ?? '',
             };
           }),

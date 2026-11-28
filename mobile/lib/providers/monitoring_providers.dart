@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/network/api_client.dart';
 import '../models/dashboard_data.dart';
+import '../models/camera.dart';
 import '../models/hydro_dam.dart';
 import '../repositories/monitoring_repository.dart';
 
@@ -40,7 +41,12 @@ class DashboardNotifier extends AsyncNotifier<DashboardData> {
     refreshing.set(true);
     try {
       final repository = ref.read(monitoringRepositoryProvider);
-      state = AsyncValue.data(await repository.getDashboard());
+      final fresh = await repository.getDashboard();
+      // A category without new data must never be replaced by zeros just
+      // because another category refreshed at the same time.
+      state = AsyncValue.data(
+        previous == null ? fresh : preserveLastKnown(fresh, previous),
+      );
     } catch (error, stackTrace) {
       // Keep the last good data on screen if a refresh fails.
       if (previous != null) {
@@ -59,9 +65,28 @@ final dashboardNotifierProvider =
   return DashboardNotifier();
 });
 
-class SelectedTabNotifier extends Notifier<int> {
+class CamerasNotifier extends AsyncNotifier<List<CameraInfo>> {
   @override
-  int build() => 0;
+  Future<List<CameraInfo>> build() async {
+    final repository = ref.watch(monitoringRepositoryProvider);
+    return repository.getCameras();
+  }
+
+  Future<void> refresh() async {
+    final repository = ref.read(monitoringRepositoryProvider);
+    state = AsyncValue.data(await repository.getCameras());
+  }
+}
+
+final camerasNotifierProvider =
+    AsyncNotifierProvider<CamerasNotifier, List<CameraInfo>>(() {
+  return CamerasNotifier();
+});
+
+class SelectedTabNotifier extends Notifier<int> {
+  // Home is the centre tab (index 2) and the app must start there.
+  @override
+  int build() => 2;
 
   void selectTab(int index) {
     state = index;
@@ -138,3 +163,43 @@ final hydroDamsNotifierProvider =
     AsyncNotifierProvider<HydroDamsNotifier, HydroSummary>(() {
   return HydroDamsNotifier();
 });
+
+/// Keep the previous snapshot of a category when the new one is empty or was
+/// zeroed out while other categories moved forward.
+DashboardData preserveLastKnown(DashboardData fresh, DashboardData previous) {
+  var water = fresh.waterLevels;
+  var rain = fresh.rainfall;
+  var hydro = fresh.hydroDams;
+
+  if (_isZeroed(
+    fresh.waterLevels.stations.map((s) => s.depth).toList(),
+    previous.waterLevels.stations.map((s) => s.depth).toList(),
+  )) {
+    water = previous.waterLevels;
+  }
+  if (_isZeroed(
+    fresh.rainfall.stations.map((s) => s.sumDepth).toList(),
+    previous.rainfall.stations.map((s) => s.sumDepth).toList(),
+  )) {
+    rain = previous.rainfall;
+  }
+  if (_isZeroed(
+    fresh.hydroDams.dams.map((d) => d.outFlow).toList(),
+    previous.hydroDams.dams.map((d) => d.outFlow).toList(),
+  )) {
+    hydro = previous.hydroDams;
+  }
+
+  return fresh.copyWith(
+    waterLevels: water,
+    rainfall: rain,
+    hydroDams: hydro,
+  );
+}
+
+bool _isZeroed(List<double> fresh, List<double> previous) {
+  if (fresh.isNotEmpty && previous.any((v) => v > 0)) {
+    return fresh.every((v) => v == 0);
+  }
+  return false;
+}

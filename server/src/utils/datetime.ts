@@ -7,7 +7,7 @@ function currentVietnamYear(): number {
   return new Date(Date.now() + VN_OFFSET_MS).getUTCFullYear();
 }
 
-function parseTimestamp(value?: string | Date | null): Date {
+export function parseTimestamp(value?: string | Date | null): Date {
   if (!value) return new Date();
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? new Date() : value;

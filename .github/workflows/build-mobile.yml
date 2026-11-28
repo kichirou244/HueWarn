@@ -45,6 +45,8 @@ jobs:
         working-directory: mobile
         run: |
           flutter build apk --release \
+            --dart-define=API_KEY=${{ secrets.API_KEY }} \
+            --dart-define=API_SECRET=${{ secrets.API_SECRET }} \
             --build-name="1.0.${{ github.run_number }}" \
             --build-number="${{ github.run_number }}"
           cp build/app/outputs/flutter-apk/app-release.apk HueWarn-v1.0.${{ github.run_number }}.apk
@@ -84,6 +86,8 @@ jobs:
         working-directory: mobile
         run: |
           flutter build ios --release --no-codesign \
+            --dart-define=API_KEY=${{ secrets.API_KEY }} \
+            --dart-define=API_SECRET=${{ secrets.API_SECRET }} \
             --build-name="1.0.${{ github.run_number }}" \
             --build-number="${{ github.run_number }}" || true
 

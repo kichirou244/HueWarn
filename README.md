@@ -19,6 +19,28 @@ API Endpoint: `https://hue-warn.spit-husc.io.vn/api`
 
 If the upstream rejects the access token (401/403), the server automatically calls the Keycloak token endpoint with `TUONGTAC_REFRESH_TOKEN` to get a fresh access token, saves the rotated pair in SQLite, and retries once. Set `TUONGTAC_TOKEN`, `TUONGTAC_REFRESH_TOKEN` (and optionally `SSO_*`) in `server/.env` and in the deployment `ENV` secret.
 
+### API authentication
+
+Every `/api/*` request requires `x-api-key` plus a one-time HMAC-SHA256 signature:
+
+```
+x-api-key, x-nonce, x-timestamp, x-signature
+```
+
+The signature covers `METHOD`, full path with query, SHA-256 of the raw body, nonce and timestamp. **Each signature is accepted exactly once** (nonce stored in SQLite) — replay is rejected. Per-IP + per-key rate limiting and `AUTH_BLOCKED_IPS` also apply. `/` and `/health` remain public.
+
+Server env: `API_KEY`, `API_SECRET`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`, `AUTH_BLOCKED_IPS`.
+
+The Flutter app reads the same values at build time, so pass them for **every** run (including Flutter Web local testing — there is no bypass):
+
+```bash
+flutter run -d chrome \
+  --dart-define=API_KEY=... \
+  --dart-define=API_SECRET=...
+```
+
+Use the same `API_KEY` / `API_SECRET` as the server. In CI, add repository secrets `API_KEY` and `API_SECRET` (the mobile build workflow passes them via `--dart-define`), and add the same values to the deploy secret `ENV`.
+
 ```bash
 cd mobile
 flutter pub get

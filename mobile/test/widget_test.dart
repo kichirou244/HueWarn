@@ -6,6 +6,7 @@ import 'package:huewarn/models/water_station.dart';
 import 'package:huewarn/models/rain_data.dart';
 import 'package:huewarn/models/hydro_dam.dart';
 import 'package:huewarn/models/alert_notification.dart';
+import 'package:huewarn/models/camera.dart';
 import 'package:huewarn/providers/monitoring_providers.dart';
 import 'package:huewarn/repositories/monitoring_repository.dart';
 
@@ -72,6 +73,9 @@ class FakeMonitoringRepository implements MonitoringRepository {
 
   @override
   Future<List<AlertNotification>> getAlerts({int limit = 20}) async => [];
+
+  @override
+  Future<List<CameraInfo>> getCameras() async => [];
 
   @override
   Future<void> registerDeviceToken(String token, String platform) async {}

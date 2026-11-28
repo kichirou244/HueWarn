@@ -40,6 +40,13 @@ export interface AppConfig {
     perPage: number;
     syncIntervalDays: number;
   };
+  auth: {
+    apiKey: string;
+    apiSecret: string;
+    rateLimitMax: number;
+    rateLimitWindowMs: number;
+    blockedIps: string[];
+  };
   thresholds: {
     warning: number;
     danger: number;
@@ -102,6 +109,16 @@ export const config: AppConfig = {
     hinhthucId: parseInt(process.env.TUONGTAC_HINHTHUC_ID || '1', 10),
     perPage: parseInt(process.env.TUONGTAC_PER_PAGE || '100', 10),
     syncIntervalDays: parseFloat(process.env.TUONGTAC_SYNC_INTERVAL_DAYS || '7'),
+  },
+  auth: {
+    apiKey: process.env.API_KEY || '',
+    apiSecret: process.env.API_SECRET || '',
+    rateLimitMax: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '120', 10),
+    rateLimitWindowMs: parseInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS || '60000', 10),
+    blockedIps: (process.env.AUTH_BLOCKED_IPS || '')
+      .split(',')
+      .map((ip) => ip.trim())
+      .filter(Boolean),
   },
   thresholds: {
     warning: parseFloat(process.env.WATER_LEVEL_WARNING || '2.5'),

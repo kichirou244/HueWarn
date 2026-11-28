@@ -2,7 +2,7 @@ import { AppConfig } from '../config/environment.js';
 import { IVRainClient, RawVRainStationEntry } from '../clients/vrain.client.js';
 import { IHistoricalRepository, IStateCacheRepository } from '../repositories/interfaces.js';
 import { RainStationData, RainSummary } from '../types/index.js';
-import { formatVietnamTime, normalizeUpdatedAt } from '../utils/datetime.js';
+import { formatVietnamTime, normalizeUpdatedAt, parseTimestamp } from '../utils/datetime.js';
 
 export interface IRainfallService {
   getRainfallSummary(): Promise<RainSummary>;
@@ -34,6 +34,16 @@ export class RainfallService implements IRainfallService {
         hasSignificantChanges: false,
         summaryText: 'Không có dữ liệu lượng mưa',
       };
+    }
+
+    // The upstream file may be served from cache with an older Last-Modified.
+    // Do not overwrite a newer snapshot with stale values.
+    if (cached && cached.stations.length > 0 && response.lastModified) {
+      const incomingTime = parseTimestamp(response.lastModified).getTime();
+      const cachedTime = parseTimestamp(cached.updatedAt).getTime();
+      if (incomingTime <= cachedTime) {
+        return normalizeUpdatedAt(cached);
+      }
     }
 
     const prevCache = await this.cacheRepository.get<Record<string, number>>(this.cacheKey);

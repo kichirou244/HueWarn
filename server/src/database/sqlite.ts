@@ -85,6 +85,11 @@ export class SqliteDatabase {
         UNIQUE(loaicongtrinh, tencongtrinh, recorded_at)
       );
 
+      CREATE TABLE IF NOT EXISTS auth_nonces (
+        nonce TEXT PRIMARY KEY,
+        used_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS cameras (
         videoid INTEGER PRIMARY KEY,
         tieude TEXT,

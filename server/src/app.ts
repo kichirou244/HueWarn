@@ -1,4 +1,4 @@
-import express, { Express } from 'express';
+import express, { Express, Request } from 'express';
 import cors from 'cors';
 import { config } from './config/environment.js';
 import { SqliteDatabase } from './database/sqlite.js';
@@ -28,6 +28,7 @@ import { AlertController } from './controllers/alert.controller.js';
 import { NotificationController } from './controllers/notification.controller.js';
 import { CameraController } from './controllers/camera.controller.js';
 import { createApiRouter } from './routes/api.routes.js';
+import { createAuthMiddleware } from './middleware/auth.middleware.js';
 
 export interface AppInstance {
   app: Express;
@@ -39,7 +40,16 @@ export function createApp(): AppInstance {
   const app = express();
 
   app.use(cors());
-  app.use(express.json());
+  // Behind nginx/Cloudrity: use X-Forwarded-For for rate limiting by real IP.
+  app.set('trust proxy', 1);
+  app.use(
+    express.json({
+      // Keep the exact bytes so the server can verify the client's body hash.
+      verify: (req, _res, buf) => {
+        (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+      },
+    })
+  );
 
   const sqliteDb = new SqliteDatabase(config.sqlitePath);
   const cacheRepository = new SqliteStateCacheRepository(sqliteDb);
@@ -103,15 +113,18 @@ export function createApp(): AppInstance {
   const notificationController = new NotificationController(notificationService, cronService);
   const cameraController = new CameraController(cameraService);
 
-  const apiRouter = createApiRouter({
-    waterLevelController,
-    rainfallController,
-    hydroController,
-    dashboardController,
-    alertController,
-    notificationController,
-    cameraController,
-  });
+  const apiRouter = createApiRouter(
+    {
+      waterLevelController,
+      rainfallController,
+      hydroController,
+      dashboardController,
+      alertController,
+      notificationController,
+      cameraController,
+    },
+    createAuthMiddleware(config, sqliteDb)
+  );
 
   app.use('/api', apiRouter);
 

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { WaterLevelController } from '../controllers/water-level.controller.js';
 import { RainfallController } from '../controllers/rainfall.controller.js';
 import { HydroElectricController } from '../controllers/hydro-electric.controller.js';
@@ -17,8 +17,14 @@ export interface RouteControllers {
   cameraController: CameraController;
 }
 
-export function createApiRouter(controllers: RouteControllers): Router {
+export function createApiRouter(
+  controllers: RouteControllers,
+  authMiddleware: RequestHandler
+): Router {
   const router = Router();
+
+  // All /api/* routes require a valid, single-use signed request.
+  router.use(authMiddleware);
 
   router.get('/dashboard', controllers.dashboardController.getDashboard);
   router.get('/water-levels', controllers.waterLevelController.getSummary);

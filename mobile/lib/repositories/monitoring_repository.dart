@@ -4,6 +4,7 @@ import '../models/water_station.dart';
 import '../models/rain_data.dart';
 import '../models/hydro_dam.dart';
 import '../models/alert_notification.dart';
+import '../models/camera.dart';
 
 abstract class MonitoringRepository {
   Future<DashboardData> getDashboard({String? date});
@@ -11,6 +12,7 @@ abstract class MonitoringRepository {
   Future<RainSummary> getRainfall();
   Future<HydroSummary> getHydroDams({String? date});
   Future<List<AlertNotification>> getAlerts({int limit = 20});
+  Future<List<CameraInfo>> getCameras();
   Future<void> registerDeviceToken(String token, String platform);
 }
 
@@ -58,6 +60,15 @@ class ApiMonitoringRepository implements MonitoringRepository {
     final response = await apiClient.dio.get('/alerts', queryParameters: {'limit': limit});
     final list = response.data['data'] as List<dynamic>;
     return list.map((e) => AlertNotification.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<List<CameraInfo>> getCameras() async {
+    final response = await apiClient.dio.get('/cameras');
+    final list = response.data['data'] as List<dynamic>? ?? [];
+    return list
+        .map((e) => CameraInfo.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   @override

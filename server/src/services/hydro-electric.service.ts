@@ -37,9 +37,14 @@ export class HydroElectricService implements IHydroElectricService {
     const cached = await this.cacheRepository.get<HydroSummary>(this.lastGoodCacheKey);
 
     const prevCache = await this.cacheRepository.get<Record<string, number>>(this.prevCacheKey);
-    const newCache: Record<string, number> = {};
+    // Retain baselines for dams that do not report new values this round.
+    const newCache: Record<string, number> = { ...(prevCache ?? {}) };
 
     const dams: HydroDamData[] = [];
+    const cachedDams = new Map<string, HydroDamData>();
+    for (const dam of cached?.dams ?? []) {
+      cachedDams.set(`${dam.loaicongtrinh}_${dam.tencongtrinh}`, dam);
+    }
     let effectiveDate = targetDateStr;
 
     for (const station of this.config.hydro.stations) {
@@ -69,7 +74,8 @@ export class HydroElectricService implements IHydroElectricService {
         const timelineMap = new Map<string, HydroTimelinePoint>();
         for (const r of records) {
           const hour = r.gio ? r.gio.trim() : '';
-          if (!hour) continue;
+          // An upstream row with no measurements is not a real zero reading.
+          if (!hour || (!r.htl && !r.qden && !r.qdi)) continue;
           const waterLevel = parseFloat(r.htl) || 0;
           const inFlow = parseFloat(r.qden) || 0;
           const outFlow = parseFloat(r.qdi) || 0;
@@ -130,6 +136,12 @@ export class HydroElectricService implements IHydroElectricService {
           updatedAt: latestRaw.ngaycapnhat || new Date().toISOString(),
           timeline,
         });
+      } else {
+        // No fresh row for this dam: keep its last known values instead of
+        // dropping it (and its outflow) to zero.
+        const key = `${station.loaicongtrinh}_${station.tencongtrinh}`;
+        const previous = cachedDams.get(key);
+        if (previous) dams.push(previous);
       }
     }
 
@@ -143,8 +155,8 @@ export class HydroElectricService implements IHydroElectricService {
       await this.cacheRepository.set(this.prevCacheKey, newCache, 86400);
       await this.historicalRepository.saveHydroRecords(dams);
 
-      // Partial refresh: keep dams that have not reported new values yet.
-      if (cached && cached.dams.length > dams.length) {
+      // Partial refresh: always keep dams that have not reported new values.
+      if (cached) {
         const seen = new Set(
           dams.map((d) => `${d.loaicongtrinh}_${d.tencongtrinh}`)
         );

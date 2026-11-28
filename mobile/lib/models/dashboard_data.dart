@@ -18,6 +18,22 @@ class DashboardData {
     required this.timestamp,
   });
 
+  DashboardData copyWith({
+    WaterLevelSummary? waterLevels,
+    RainSummary? rainfall,
+    HydroSummary? hydroDams,
+    List<AlertNotification>? recentAlerts,
+    String? timestamp,
+  }) {
+    return DashboardData(
+      waterLevels: waterLevels ?? this.waterLevels,
+      rainfall: rainfall ?? this.rainfall,
+      hydroDams: hydroDams ?? this.hydroDams,
+      recentAlerts: recentAlerts ?? this.recentAlerts,
+      timestamp: timestamp ?? this.timestamp,
+    );
+  }
+
   factory DashboardData.fromJson(Map<String, dynamic> json) {
     return DashboardData(
       waterLevels: WaterLevelSummary.fromJson(

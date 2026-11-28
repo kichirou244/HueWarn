@@ -64,9 +64,19 @@ export class WaterLevelService implements IWaterLevelService {
     const historicalRecordsToSave = [];
 
     const targetSet = new Set(this.config.vwater.targetStationIds);
+    const cachedStations = new Map(
+      (cached?.stations ?? []).map((station) => [station.id, station])
+    );
 
     for (const station of lastStat.stations) {
-      const currentDepth = parseFloat(station.depth) || 0;
+      const parsedDepth =
+        station.depth === null || station.depth === undefined
+          ? NaN
+          : parseFloat(station.depth);
+      const hasReading = Number.isFinite(parsedDepth);
+      const previous = cachedStations.get(station.id);
+      // A station that did not report in this row keeps its last known value.
+      const currentDepth = hasReading ? parsedDepth : (previous?.depth ?? 0);
       const isTarget = targetSet.has(station.id);
 
       if (isTarget && currentDepth > maxDepth) {
@@ -78,11 +88,17 @@ export class WaterLevelService implements IWaterLevelService {
       const prev6h = prev6hMap.get(station.id);
 
       const change10m =
-        prev10m !== undefined ? Math.round((currentDepth - prev10m) * 100) / 100 : null;
+        hasReading && prev10m !== undefined
+          ? Math.round((currentDepth - prev10m) * 100) / 100
+          : previous?.change10m ?? null;
       const change1h =
-        prev1h !== undefined ? Math.round((currentDepth - prev1h) * 100) / 100 : null;
+        hasReading && prev1h !== undefined
+          ? Math.round((currentDepth - prev1h) * 100) / 100
+          : previous?.change1h ?? null;
       const change6h =
-        prev6h !== undefined ? Math.round((currentDepth - prev6h) * 100) / 100 : null;
+        hasReading && prev6h !== undefined
+          ? Math.round((currentDepth - prev6h) * 100) / 100
+          : previous?.change6h ?? null;
 
       if (isTarget && change1h !== null && change1h >= this.config.thresholds.rapidIncrease) {
         rapidIncreaseDetected = true;
@@ -105,18 +121,21 @@ export class WaterLevelService implements IWaterLevelService {
         alertLevel,
       });
 
-      historicalRecordsToSave.push({
-        stationId: station.id,
-        stationName: station.name,
-        area: station.area || '',
-        depth: currentDepth,
-        change10m,
-        change1h,
-        change6h,
-        alertLevel,
-        timePoint: lastStat.timePoint,
-        recordedAt: new Date().toISOString(),
-      });
+      // Never persist a fabricated 0 for a station with no new reading.
+      if (hasReading) {
+        historicalRecordsToSave.push({
+          stationId: station.id,
+          stationName: station.name,
+          area: station.area || '',
+          depth: currentDepth,
+          change10m,
+          change1h,
+          change6h,
+          alertLevel,
+          timePoint: lastStat.timePoint,
+          recordedAt: new Date().toISOString(),
+        });
+      }
     }
 
     await this.historicalRepository.saveWaterLevelRecords(historicalRecordsToSave);
@@ -133,11 +152,11 @@ export class WaterLevelService implements IWaterLevelService {
       const recentStats = stats.slice(-24);
       for (const stat of recentStats) {
         const found = stat.stations.find((s) => s.id === targetId);
-        if (found) {
-          statPoints.push({
-            timePoint: stat.timePoint,
-            depth: parseFloat(found.depth) || 0,
-          });
+        if (found && found.depth !== null) {
+          const depth = parseFloat(found.depth);
+          if (Number.isFinite(depth)) {
+            statPoints.push({ timePoint: stat.timePoint, depth });
+          }
         }
       }
 
@@ -260,7 +279,9 @@ export class WaterLevelService implements IWaterLevelService {
     const map = new Map<string, number>();
     if (!stat) return map;
     for (const station of stat.stations) {
-      map.set(station.id, parseFloat(station.depth) || 0);
+      if (station.depth === null) continue;
+      const depth = parseFloat(station.depth);
+      if (Number.isFinite(depth)) map.set(station.id, depth);
     }
     return map;
   }
