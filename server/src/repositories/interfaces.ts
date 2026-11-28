@@ -1,4 +1,12 @@
-import { AlertNotification, DeviceToken, HydroDamData, RainStationData, WaterLevelHistoryPoint } from '../types/index.js';
+import {
+  AlertNotification,
+  CameraData,
+  CameraInput,
+  DeviceToken,
+  HydroDamData,
+  RainStationData,
+  WaterLevelHistoryPoint,
+} from '../types/index.js';
 
 export interface IAlertRepository {
   saveAlert(alert: AlertNotification): Promise<void>;
@@ -36,4 +44,22 @@ export interface IHistoricalRepository {
   getWaterLevelHistory(stationId: string, limit?: number): Promise<WaterLevelHistoryPoint[]>;
   saveRainfallRecords(records: RainStationData[], updatedAt: string): Promise<void>;
   saveHydroRecords(records: HydroDamData[]): Promise<void>;
+}
+
+export interface CameraSyncResult {
+  fetched: number;
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  syncedAt: string;
+  lastSyncAt: string | null;
+  /** True when the weekly interval has not elapsed yet (no upstream call made). */
+  skipped?: boolean;
+  refreshedToken?: boolean;
+  error?: string;
+}
+
+export interface ICameraRepository {
+  getAllCameras(): Promise<CameraData[]>;
+  upsertCameras(records: CameraInput[]): Promise<CameraSyncResult>;
 }

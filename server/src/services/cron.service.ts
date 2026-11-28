@@ -4,6 +4,7 @@ import { IWaterLevelService } from './water-level.service.js';
 import { IRainfallService } from './rainfall.service.js';
 import { IHydroElectricService } from './hydro-electric.service.js';
 import { INotificationService } from './notification.service.js';
+import { ICameraService } from './camera.service.js';
 import { AlertNotification } from '../types/index.js';
 
 export interface ICronService {
@@ -20,6 +21,7 @@ export class CronService implements ICronService {
     private readonly rainfallService: IRainfallService,
     private readonly hydroService: IHydroElectricService,
     private readonly notificationService: INotificationService,
+    private readonly cameraService: ICameraService,
     private readonly config: AppConfig
   ) {}
 
@@ -28,8 +30,12 @@ export class CronService implements ICronService {
       return;
     }
 
+    // Seed the camera table on boot so GET /api/cameras is populated without
+    // waiting for the first scheduled run.
+    void this.cameraService.syncCameras();
+
     this.scheduledTask = cron.schedule(this.config.cronSchedule, async () => {
-      await this.evaluateAndNotify();
+      await Promise.all([this.evaluateAndNotify(), this.cameraService.syncCameras()]);
     });
   }
 

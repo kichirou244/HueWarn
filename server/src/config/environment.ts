@@ -27,6 +27,19 @@ export interface AppConfig {
       river: string;
     }>;
   };
+  sso: {
+    baseUrl: string;
+    clientId: string;
+    tokenPath: string;
+  };
+  tuongtac: {
+    baseUrl: string;
+    token: string;
+    refreshToken: string;
+    hinhthucId: number;
+    perPage: number;
+    syncIntervalDays: number;
+  };
   thresholds: {
     warning: number;
     danger: number;
@@ -75,6 +88,20 @@ export const config: AppConfig = {
         river: 'Sông Hương',
       },
     ],
+  },
+  sso: {
+    baseUrl: process.env.SSO_BASE_URL || 'https://sso.huecity.vn',
+    clientId: process.env.SSO_CLIENT_ID || 'hues-app',
+    tokenPath:
+      process.env.SSO_TOKEN_PATH || '/auth/realms/hues/protocol/openid-connect/token',
+  },
+  tuongtac: {
+    baseUrl: process.env.TUONGTAC_BASE_URL || 'https://tuongtac.hue.gov.vn',
+    token: process.env.TUONGTAC_TOKEN || '',
+    refreshToken: process.env.TUONGTAC_REFRESH_TOKEN || '',
+    hinhthucId: parseInt(process.env.TUONGTAC_HINHTHUC_ID || '1', 10),
+    perPage: parseInt(process.env.TUONGTAC_PER_PAGE || '100', 10),
+    syncIntervalDays: parseFloat(process.env.TUONGTAC_SYNC_INTERVAL_DAYS || '7'),
   },
   thresholds: {
     warning: parseFloat(process.env.WATER_LEVEL_WARNING || '2.5'),

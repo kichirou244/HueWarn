@@ -12,6 +12,13 @@ npm run dev
 
 API Endpoint: `https://hue-warn.spit-husc.io.vn/api`
 
+### Camera API
+
+- `GET /api/cameras` — returns the camera list stored in SQLite (no upstream call).
+- `POST /api/cameras/sync` — syncs at most **once every 7 days** (`TUONGTAC_SYNC_INTERVAL_DAYS`); pass `?force=true` to override. Inserts new / updates changed rows. Also runs on server boot and cron ticks, but the gate prevents repeated upstream calls.
+
+If the upstream rejects the access token (401/403), the server automatically calls the Keycloak token endpoint with `TUONGTAC_REFRESH_TOKEN` to get a fresh access token, saves the rotated pair in SQLite, and retries once. Set `TUONGTAC_TOKEN`, `TUONGTAC_REFRESH_TOKEN` (and optionally `SSO_*`) in `server/.env` and in the deployment `ENV` secret.
+
 ```bash
 cd mobile
 flutter pub get

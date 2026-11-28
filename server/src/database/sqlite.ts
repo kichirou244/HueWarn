@@ -84,6 +84,17 @@ export class SqliteDatabase {
         saved_at TEXT NOT NULL,
         UNIQUE(loaicongtrinh, tencongtrinh, recorded_at)
       );
+
+      CREATE TABLE IF NOT EXISTS cameras (
+        videoid INTEGER PRIMARY KEY,
+        tieude TEXT,
+        lienket TEXT NOT NULL,
+        hinhthucid INTEGER,
+        kinhdo REAL,
+        vido REAL,
+        diachi TEXT,
+        saved_at TEXT NOT NULL
+      );
     `);
   }
 

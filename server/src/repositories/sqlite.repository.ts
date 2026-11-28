@@ -1,14 +1,18 @@
 import { SqliteDatabase } from '../database/sqlite.js';
 import {
   AlertNotification,
+  CameraData,
+  CameraInput,
   DeviceToken,
   HydroDamData,
   RainStationData,
   WaterLevelHistoryPoint,
 } from '../types/index.js';
 import {
+  CameraSyncResult,
   HistoricalWaterRecord,
   IAlertRepository,
+  ICameraRepository,
   IDeviceTokenRepository,
   IHistoricalRepository,
   IStateCacheRepository,
@@ -204,5 +208,94 @@ export class SqliteHistoricalRepository implements IHistoricalRepository {
         savedAt
       );
     }
+  }
+}
+
+export class SqliteCameraRepository implements ICameraRepository {
+  constructor(private readonly db: SqliteDatabase) {}
+
+  /** GET endpoints read only from here; the upstream portal is never called. */
+  public async getAllCameras(): Promise<CameraData[]> {
+    const stmt = this.db.connection.prepare(`
+      SELECT videoid,
+             COALESCE(tieude, '') AS tieude,
+             lienket,
+             COALESCE(hinhthucid, 0) AS hinhthucid,
+             COALESCE(kinhdo, 0) AS kinhdo,
+             COALESCE(vido, 0) AS vido,
+             COALESCE(diachi, '') AS diachi,
+             saved_at AS savedAt
+      FROM cameras
+      ORDER BY videoid ASC
+    `);
+    return stmt.all() as unknown as CameraData[];
+  }
+
+  /**
+   * Insert new cameras and update only rows whose fields actually changed.
+   * Unchanged rows keep their original saved_at timestamp.
+   */
+  public async upsertCameras(records: CameraInput[]): Promise<CameraSyncResult> {
+    const result: CameraSyncResult = {
+      fetched: records.length,
+      inserted: 0,
+      updated: 0,
+      unchanged: 0,
+      syncedAt: new Date().toISOString(),
+      lastSyncAt: null,
+    };
+
+    const rows = this.db.connection
+      .prepare('SELECT videoid, tieude, lienket, hinhthucid, kinhdo, vido, diachi FROM cameras')
+      .all() as unknown as CameraInput[];
+    const existing = new Map<number, CameraInput>();
+    for (const row of rows) {
+      existing.set(row.videoid, row);
+    }
+
+    const insertStmt = this.db.connection.prepare(`
+      INSERT INTO cameras (videoid, tieude, lienket, hinhthucid, kinhdo, vido, diachi, saved_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const updateStmt = this.db.connection.prepare(`
+      UPDATE cameras
+      SET tieude = ?, lienket = ?, hinhthucid = ?, kinhdo = ?, vido = ?, diachi = ?, saved_at = ?
+      WHERE videoid = ?
+    `);
+
+    const values = (r: CameraInput) => [r.tieude, r.lienket, r.hinhthucid, r.kinhdo, r.vido, r.diachi];
+
+    this.db.connection.exec('BEGIN');
+    try {
+      for (const record of records) {
+        const previous = existing.get(record.videoid);
+        if (!previous) {
+          insertStmt.run(record.videoid, ...values(record), result.syncedAt);
+          result.inserted += 1;
+        } else if (!this.sameValues(previous, record)) {
+          updateStmt.run(...values(record), result.syncedAt, record.videoid);
+          result.updated += 1;
+        } else {
+          result.unchanged += 1;
+        }
+      }
+      this.db.connection.exec('COMMIT');
+    } catch (error) {
+      this.db.connection.exec('ROLLBACK');
+      throw error;
+    }
+
+    return result;
+  }
+
+  private sameValues(a: CameraInput, b: CameraInput): boolean {
+    return (
+      (a.tieude ?? '') === (b.tieude ?? '') &&
+      a.lienket === b.lienket &&
+      (a.hinhthucid ?? 0) === (b.hinhthucid ?? 0) &&
+      (a.kinhdo ?? 0) === (b.kinhdo ?? 0) &&
+      (a.vido ?? 0) === (b.vido ?? 0) &&
+      (a.diachi ?? '') === (b.diachi ?? '')
+    );
   }
 }

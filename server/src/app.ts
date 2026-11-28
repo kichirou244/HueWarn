@@ -5,8 +5,11 @@ import { SqliteDatabase } from './database/sqlite.js';
 import { VWaterClient } from './clients/vwater.client.js';
 import { VRainClient } from './clients/vrain.client.js';
 import { HydroClient } from './clients/hydro.client.js';
+import { TuongTacClient } from './clients/tuongtac.client.js';
+import { SsoClient } from './clients/sso.client.js';
 import {
   SqliteAlertRepository,
+  SqliteCameraRepository,
   SqliteDeviceTokenRepository,
   SqliteHistoricalRepository,
   SqliteStateCacheRepository,
@@ -15,6 +18,7 @@ import { WaterLevelService } from './services/water-level.service.js';
 import { RainfallService } from './services/rainfall.service.js';
 import { HydroElectricService } from './services/hydro-electric.service.js';
 import { NotificationService } from './services/notification.service.js';
+import { CameraService } from './services/camera.service.js';
 import { CronService } from './services/cron.service.js';
 import { WaterLevelController } from './controllers/water-level.controller.js';
 import { RainfallController } from './controllers/rainfall.controller.js';
@@ -22,6 +26,7 @@ import { HydroElectricController } from './controllers/hydro-electric.controller
 import { DashboardController } from './controllers/dashboard.controller.js';
 import { AlertController } from './controllers/alert.controller.js';
 import { NotificationController } from './controllers/notification.controller.js';
+import { CameraController } from './controllers/camera.controller.js';
 import { createApiRouter } from './routes/api.routes.js';
 
 export interface AppInstance {
@@ -41,10 +46,13 @@ export function createApp(): AppInstance {
   const alertRepository = new SqliteAlertRepository(sqliteDb);
   const deviceTokenRepository = new SqliteDeviceTokenRepository(sqliteDb);
   const historicalRepository = new SqliteHistoricalRepository(sqliteDb);
+  const cameraRepository = new SqliteCameraRepository(sqliteDb);
 
   const vwaterClient = new VWaterClient(config);
   const vrainClient = new VRainClient(config);
   const hydroClient = new HydroClient(config);
+  const tuongTacClient = new TuongTacClient(config);
+  const ssoClient = new SsoClient(config);
 
   const waterLevelService = new WaterLevelService(
     vwaterClient,
@@ -65,12 +73,20 @@ export function createApp(): AppInstance {
     config
   );
   const notificationService = new NotificationService(alertRepository, deviceTokenRepository);
+  const cameraService = new CameraService(
+    tuongTacClient,
+    ssoClient,
+    cameraRepository,
+    cacheRepository,
+    config
+  );
 
   const cronService = new CronService(
     waterLevelService,
     rainfallService,
     hydroService,
     notificationService,
+    cameraService,
     config
   );
 
@@ -85,6 +101,7 @@ export function createApp(): AppInstance {
   );
   const alertController = new AlertController(notificationService);
   const notificationController = new NotificationController(notificationService, cronService);
+  const cameraController = new CameraController(cameraService);
 
   const apiRouter = createApiRouter({
     waterLevelController,
@@ -93,6 +110,7 @@ export function createApp(): AppInstance {
     dashboardController,
     alertController,
     notificationController,
+    cameraController,
   });
 
   app.use('/api', apiRouter);

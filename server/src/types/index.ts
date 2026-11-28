@@ -71,6 +71,19 @@ export interface HydroSummary {
   dams: HydroDamData[];
 }
 
+export interface CameraData {
+  videoid: number;
+  tieude: string;
+  lienket: string;
+  hinhthucid: number;
+  kinhdo: number;
+  vido: number;
+  diachi: string;
+  savedAt: string;
+}
+
+export type CameraInput = Omit<CameraData, 'savedAt'>;
+
 export interface AlertNotification {
   id: string;
   title: string;
